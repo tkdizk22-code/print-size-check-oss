@@ -1,5 +1,13 @@
 # 인쇄 전 체크 0.7.1 | Quick start
 
+## 웹 체험 | Browser demos
+
+[한국어 체험](https://print-size-check-071.triplecacao33.chatgpt.site/#demo) · [English demo](https://print-size-check-071.triplecacao33.chatgpt.site/en/)
+
+- 한국어 웹 체험에는 기존 미터·밀리미터와 함께 인치, 원본 픽셀, 목표 PPI에 필요한 최소 픽셀이 표시됩니다. 7 m 시트지 웹 예제와 같은 결과를 보려면 다운로드판에서 아래의 7,000 × 1,050 px 예제 이미지를 여세요.
+- The browser demos use sample images. The Korean demo shows inches, source pixels, and minimum pixel dimensions alongside metric sizes. To reproduce the 7 m web demo in the offline tool, select the included 7,000 × 1,050 px sample image as described below.
+- 이 변경은 웹 체험에만 적용됩니다. 다운로드판은 0.7.1입니다. / This is a web demo update only. The offline tool remains at version 0.7.1.
+
 ## 한국어
 압축을 모두 풀고 index.html을 Chrome이나 Edge에서 엽니다. 설치나 인터넷 연결은 필요 없습니다. 아래 목표는 검산용입니다. 실제 작업에는 출력 업체 지정값을 사용하세요.
 
