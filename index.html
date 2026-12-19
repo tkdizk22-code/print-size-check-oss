@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'">
+<title>인쇄 전 체크 · Print Size Check</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f4ef;color:#193934;font:16px/1.6 "Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}main{width:min(1040px,93%);margin:4vh auto}header,.line{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{border-top:4px solid #183e38;padding-top:12px;font:bold 13px monospace;letter-spacing:1px}
+h1{font-size:clamp(30px,5vw,44px);letter-spacing:-2px;margin:24px 0 0}p{margin:5px 0 16px}section{background:white;border-radius:18px;padding:clamp(16px,3vw,30px);min-width:0}
+.grid,.pair{display:grid;grid-template-columns:42fr 58fr;gap:18px}.pair{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+h2{font-size:19px;margin:0 0 12px}label,small,footer,#source{font-size:14px}label{display:block;font-weight:bold}input,select,button{font:inherit;color:inherit;border:1px solid #cbd6d2;border-radius:9px;padding:10px;background:#fafbf9}input{width:100%;font-size:17px;margin:5px 0 10px;min-width:0}button,select,input[type=file]{cursor:pointer;font-size:14px}button:hover{background:#d7f0e4}button:first-child{background:#c9f490;border-color:transparent}
+hr{border:0;border-top:1px solid #dbe3de;margin:20px 0}#result{background:#103f39;color:#fff}#result h2,#ratio{color:#d1f59e}strong{display:block;font-size:clamp(23px,3.3vw,36px);font-variant-numeric:tabular-nums;line-height:1.4}.box{padding:14px;background:#ffffff12;border-radius:12px}#result hr{opacity:.3}#min{font-size:24px;margin:4px 0 16px}#choices p{font-size:15px;margin:9px 0}footer{margin:20px 0;color:#44615b}#source{color:#276555}#source.error{color:#ad3416} [hidden]{display:none!important}
+@media(max-width:750px){.grid{grid-template-columns:1fr}main{margin:15px auto}}
+#maximum{margin-top:20px;border-left:3px solid #c9f490}
+#size{font-size:24px;color:#cdf49c}
+#layout{margin-top:18px}#ratio{color:#194e45;display:block;margin-top:18px}
+#ratios,#legend{color:#48675f;font-size:14px}
+.modes{display:flex;gap:3px;flex-wrap:wrap}
+.modes button{background:#f1f4ef;padding:9px;border-color:transparent}
+.modes button[aria-pressed=true],#copy{background:#12453b;color:white}
+#preview{display:block;width:100%;height:260px;margin:16px 0 6px;border-radius:12px;background:#e9eee9}
+#decision{margin:16px 0 10px;background:#eff6e3;font-weight:bold;padding:14px;border-radius:9px}
+#decision.warn{background:#fff1dc;color:#823400}
+textarea{display:block;color:inherit;font:15px/1.65 inherit;font-family:inherit;font-size:15px;line-height:1.65;width:100%;min-height:176px;padding:14px;margin:12px 0;border:1px solid #cbd6d2;border-radius:10px;resize:vertical}
+#result{display:flex;flex-direction:column;justify-content:center}
+#result .box{min-width:0}
+@media(max-width:500px){#preview{height:190px}.modes button{font-size:13px;padding:8px}textarea{min-height:265px}}
+#batch,#compare{margin-top:18px}
+#progress{font-weight:bold;color:#286053}#conditions{margin:4px 0}
+#rows{max-height:460px;overflow:auto}
+.entry,.paper{display:grid;grid-template-columns:1.1fr 1.4fr 1.4fr;gap:8px;border-top:1px solid #d9e5de;padding:12px 6px;align-items:center;font-size:14px}
+.entry{grid-template-columns:1.2fr 1fr 1.2fr 1.2fr auto}
+.entry.selected{background:#eef8e5;border-left:4px solid #296555}
+.entry span,.paper button,#reportAxes,#reportInfo{white-space:pre-line;min-width:0;overflow-wrap:anywhere}
+.good{color:#155f44}.low{color:#903813}
+.paper button{text-align:left}.paper button:hover{border-color:#193934}
+#align{background:#ecf4ec;padding:14px;border-radius:10px;margin:14px 0}
+#offset{accent-color:#215a4a;padding:0}#include{width:auto}
+#sheet,#emptyPrint{display:none}
+#result .pair strong{font-size:clamp(18px,2.2vw,30px)}
+@media(max-width:760px){.entry,.paper{grid-template-columns:1fr 1fr}.entry>*:first-child,.paper>*:first-child{grid-column:1/-1;min-width:0}.entry button{grid-column:1/-1}}
+@page{size:A4 portrait;margin:16mm}
+@media print{main{display:none!important}body{background:white;font-size:11pt;print-color-adjust:exact}#sheet:not([hidden]),#sheet[hidden]+#emptyPrint{display:block}
+#sheet h1{font-size:22pt}#sheet h2{margin:6mm 0 3mm;font-size:14pt}
+#reportDecision{padding:4mm;background:#edf4ef;border-left:4px solid #195949}
+#sheet figure{margin:4mm 0}#paperCanvas{width:100%;height:auto}figcaption{font-size:9pt}}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:3px solid #1760b1;outline-offset:3px}
+#status:focus-visible{outline-color:#fff}
+#rows button{margin:6px}
+</style>
+<main>
+<header><span>PRINT SIZE CHECK</span><span>0.7.1 · 검토판</span></header>
+<h1>인쇄 전 체크</h1>
+<div class="line" style="margin-bottom:20px"><span>최종 출력 크기에서 이미지의 해상도를 확인하세요.</span>
+<div><button id="demo">7 m 시트지 예제</button> <button id="a2">A2 예제</button> <button id="reset">초기화</button></div></div>
+<div class="grid"><section>
+<h2>01　원본 이미지</h2>
+<label>PNG · JPG 여러 장 선택 가능<input multiple type="file" id="file" aria-describedby="source" accept=".png,.jpg,.jpeg,image/png,image/jpeg"></label>
+<p id="source" role="status"></p>
+<div class="pair"><label>가로 (px)<input id="x" type="number" min="1" placeholder="픽셀 수"></label><label>세로 (px)<input id="y" type="number" min="1" placeholder="픽셀 수"></label></div>
+<hr>
+<div class="line"><h2>02　최종 출력 크기</h2><select id="unit" aria-label="출력 단위"><option>mm</option><option>cm</option><option>m</option></select></div>
+<div class="pair"><label>가로<input type="number" step="any" id="w"></label><label>세로<input type="number" step="any" id="h"></label></div>
+<label>목표 PPI<input id="t" type="number" step="any" placeholder="출력 업체 지정값"></label>
+<small>출력 업체에 확인한 값을 입력하세요. 단위 변경 시 자동 환산됩니다. 최대 출력 크기만 보려면 원본 픽셀과 목표 PPI만 입력하세요.</small>
+</section>
+<section id="result" aria-live="polite"><h2 id="status" tabindex="-1"></h2>
+<div id="details" hidden>
+<div class="pair"><div class="box">가로 PPI<strong id="a"></strong><small id="sa"></small></div><div class="box">세로 PPI<strong id="b"></strong><small id="sb"></small></div></div>
+<p><small>각 축의 픽셀 수 ÷ 출력 길이(in) · 전체 면을 채운 기준</small></p>
+<div id="goal"></div><strong id="min"></strong>
+</div><div id="maximum" class="box" hidden><small id="maxlabel"></small><strong id="size"></strong><small>원본 비율 기준 · 각 길이는 0.001 mm까지 내림</small></div>
+</section></div>
+<section id="batch" hidden>
+<div class="line"><h2>일괄 검사</h2><button id="stop">검사 중지</button></div>
+<div id="progress" role="status"></div><p id="conditions"></p>
+<small>파일명은 이 화면에서만 보입니다. 가로·세로 부족량은 전체 면 기준입니다. 여백과 잘림은 양쪽 합계입니다. 상세 보기를 누르면 해당 파일로 전환합니다.</small>
+<div id="rows"></div></section>
+<section id="compare" hidden><div class="line"><h2>선택한 원본의 출력 규격 비교</h2><select id="orientation" aria-label="용지 방향"><option value="auto">원본에 맞춤</option><option value="wide">가로형</option><option value="tall">세로형</option></select></div>
+<small>배치를 누르면 모든 파일의 출력 크기가 변경됩니다. 길이는 mm 기준입니다.</small><div id="papers"></div></section>
+<section id="layout" hidden>
+<div class="line"><h2>03　배치 미리보기</h2><div class="modes" role="group" aria-label="배치 방식"><button id="fit">전체 보존</button><button id="crop">면 채우기</button><button id="stretch">강제 맞춤</button></div></div>
+<b id="ratio"></b><div id="ratios"></div>
+<canvas id="preview" role="img" aria-label="출력 배치"></canvas>
+<small id="legend"></small>
+<div id="align" hidden><label id="positionLabel" for="offset"></label><input id="offset" type="range" min="0" max="100" value="50"><div class="line"><button id="startEdge"></button><button id="middle">중앙</button><button id="endEdge"></button></div></div>
+<div id="decision"></div><div id="choices"></div>
+<hr>
+<div class="line"><h2>04　고객 안내 문구</h2><button id="copy">결과 복사</button></div>
+<textarea id="message" readonly aria-label="고객 안내 문구"></textarea>
+<small id="notice" role="status">검토 후 복사해서 사용하세요. 파일명과 이미지는 포함되지 않습니다.</small>
+<hr><div class="line"><h2>05　선택한 파일의 출력 검토서</h2><button id="printBtn">인쇄 / PDF 저장</button></div>
+<label><input id="include" type="checkbox" autocomplete="off"> 배치 미리보기 포함 (잘린 영역도 표시)</label>
+<small>인쇄 설정에서 A4 세로를 선택하고 경로가 표시되지 않도록 머리글과 바닥글을 끄세요.</small></section>
+<footer>파일은 브라우저 안에서만 읽습니다. 업로드·추적·서버 연결이 없습니다.<br>
+파일의 DPI 태그를 바꿔도 픽셀 수와 출력 크기가 같으면 유효 PPI는 같습니다. 프린터 DPI(잉크 점 밀도)는 별개이며 색상·재단·최종 인쇄 품질은 보장하지 않습니다.</footer>
+</main><article id="sheet" hidden><header>PRINT SIZE CHECK　/　0.7.1</header><h1>출력 검토서</h1><p id="reportIn"></p><h2 id="reportDecision"></h2><figure id="illustration" hidden><canvas id="paperCanvas"></canvas><figcaption id="caption"></figcaption></figure><h2>전체 출력 면 기준</h2><p id="reportAxes"></p><p id="reportInfo"></p><hr><small>선택한 배치와 전체 면의 축별 판정은 다를 수 있습니다. 반올림 전 값으로 판정합니다. 색상·재단·최종 인쇄 품질은 출력 업체에 확인하세요.</small></article><div id="emptyPrint">출력 조건과 원본을 먼저 입력하세요.</div><script>
+'use strict';
+const $=id=>document.getElementById(id), put=(id,s)=>$(id).textContent=s;
+const fields=['x','y','w','h','t'].map($),file=$('file'),unit=$('unit'),scale={mm:1,cm:10,m:1000};
+let previous=1,version=0;
+const fmt=n=>n!==0&&Math.abs(n)<.001?n.toExponential(2):n.toLocaleString('ko-KR',{maximumFractionDigits:3});
+let thumb=null,mode='fit';
+for(const id of ['fit','crop','stretch'])$(id).onclick=()=>{mode=id;render()};
+function preview(r,s,same,paper=false){
+ const c=$(paper?'paperCanvas':'preview'),g=c.getContext('2d');
+ const cw=c.width=paper?1780:c.clientWidth*2,ch=c.height=paper?560:c.clientHeight*2;
+ const factor=mode==='stretch'?1:mode==='fit'?Math.min(1,s/r):Math.max(1,s/r);
+ const iw=mode==='stretch'?s:r*factor,ih=factor;
+ const z=Math.min((cw-52)/Math.max(s,iw),(ch-52)/Math.max(1,ih));
+ const w=s*z,h=z,a=iw*z,b=ih*z;
+ const shift=same?0:(pos[mode]??50)/100-.5,dx=(w-a)*shift,dy=(h-b)*shift;
+ g.translate(cw/2-(mode==='crop'?dx:0),ch/2-(mode==='crop'?dy:0));
+ g.fillStyle='#f8d984';g.fillRect(-w/2,-h/2,w,h);
+ g.save();g.translate(dx,dy);g.fillStyle=thumb?'white':'#72b79e';g.fillRect(-a/2,-b/2,a,b);
+ if(thumb)g.drawImage(thumb,-a/2,-b/2,a,b);
+ else{
+ g.save();g.scale(a,b);g.fillStyle='#134b42';g.beginPath();
+ g.ellipse(0,0,.32*Math.min(1,1/r),.32*Math.min(1,r),0,0,Math.PI*2);g.fill();g.restore()
+ }
+ g.restore();if(mode==='crop'&&!same){
+ g.beginPath();g.rect(dx-a/2,dy-b/2,a,b);g.rect(-w/2,-h/2,w,h);
+ g.fillStyle='rgba(224,43,46,.56)';g.fill('evenodd')
+ }
+ g.strokeStyle='#153e36';g.lineWidth=4;g.strokeRect(-w/2,-h/2,w,h);
+ g.lineWidth=2;g.setLineDash([9,8]);g.strokeStyle='white';g.strokeRect(-w/2,-h/2,w,h);
+ put('legend',(thumb?'선택한 이미지':'픽셀 비율 모식도')+' · 점선은 출력 경계입니다. '+(same?'여백과 잘림이 없습니다.':mode==='crop'?'빨간 영역은 잘려 나갑니다.':mode==='fit'?'노란 영역은 여백입니다.':'가로와 세로를 각각 맞춰 모양이 변합니다.'));
+}
+$('copy').onclick=async()=>{
+ const el=$('message'),value=el.value;
+ if(!value)return;
+ try{await navigator.clipboard.writeText(value)}
+ catch{
+ if(el.value!==value)return;
+ el.focus();el.select();
+ try{if(!document.execCommand('copy'))throw Error()}
+ catch{return put('notice','자동 복사가 차단됐습니다. 선택된 문구를 Ctrl+C 또는 ⌘C로 복사하세요.')}
+ }
+ if(el.value===value)put('notice','고객 안내 문구를 복사했습니다.')
+};
+let items=[],active=-1,busy=false,selection=0,pos={fit:50,crop:50};
+const center=()=>pos={fit:50,crop:50};
+const valid=n=>n>=.0001&&n<=1e9;
+const pixels=n=>Number.isSafeInteger(n)&&n>0&&n<=1e9;
+function fraction(value){
+ const [m,e='0']=String(value).toLowerCase().split('e'),[a,b='']=m.split('.');
+ const power=b.length-Number(e);
+ return [BigInt(a+b)*10n**BigInt(Math.max(0,-power)),10n**BigInt(Math.max(0,power))]
+}
+function axis(px,length,k,t){
+ const [l,q]=fraction(length),[target,u]=fraction(t);
+ const n=BigInt(px)*127n*q,d=l*BigInt(k)*5n;
+ const min=(d*target+127n*q*u-1n)/(127n*q*u);
+ const delta=n*u-d*target,pass=delta>=0n;
+ let label=delta===0n?String(t):(pass?'> ':'< ')+t;
+ for(const digits of [3,6,9,12]){
+ const m=10n**BigInt(digits),v=(2n*n*m+d)/(2n*d);
+ const diff=v*u-target*m;
+ if(v>0n&&(diff===0n&&delta===0n||diff*delta>0n)){
+ const s=String(v).padStart(digits+1,'0');
+ label=(s.slice(0,-digits)+'.'+s.slice(-digits)).replace(/0+$/,'').replace(/\.$/,'');break
+ }
+ }
+ return {label,min:min.toLocaleString('ko-KR'),pass,status:pass?'충족':(min-BigInt(px)).toLocaleString('ko-KR')+' px 부족'}
+}
+function measure(x,y,w,h,t,k){
+ const a=axis(x,w,k,t),b=axis(y,h,k,t);
+ const r=x/y,s=w/h,wide=r>s,same=Math.abs(r/s-1)<1e-12;
+ function plan(fit){
+ const horizontal=fit?!wide:wide,metric=horizontal?b:a;
+ const total=Math.abs(x*h-y*w)/(horizontal?y:x);
+ return {horizontal,metric,total,desc:same?'비율 일치':(horizontal?'좌우':'위아래')+(fit?' 여백 합계 ':' 잘림 합계 ')+fmt(total)+' '+(k===1?'mm':k===10?'cm':'m')}
+ }
+ return {a,b,r,s,wide,same,fit:plan(true),crop:plan(false)}
+}
+function add(parent,tag,content,cls=''){
+ const el=document.createElement(tag);el.textContent=content;el.className=cls;parent.append(el);return el
+}
+const grade=a=>a.label+' PPI · '+(a.pass?'충족':'미달');
+function drawList(w,h,t,k){
+ $('batch').hidden=items.length<2;
+ $('rows').replaceChildren();
+ if(items.length<2)return;
+ const ready=valid(w*k)&&valid(h*k)&&valid(t);
+ const done=items.filter(e=>e.x||e.error).length,bad=items.filter(e=>e.error).length;
+ $('stop').hidden=!busy;
+ put('progress',done+' / '+items.length+' 확인 · 정상 '+(done-bad)+' · 오류 '+bad+(busy?' · 읽는 중':''));
+ put('conditions',ready?w+' × '+h+' '+unit.value+' · 목표 '+t+' PPI':'출력 크기와 목표 PPI를 입력하세요.');
+ items.forEach((item,i)=>{
+ const row=add($('rows'),'div','','entry'+(active===i?' selected':''));
+ const name=add(row,'b',(i+1)+'. '+item.f.name);
+ name.dir='auto';
+ if(!item.x){add(row,'span',item.error||'대기 중','low');return}
+ name.append(document.createElement('br'),fmt(item.x)+' × '+fmt(item.y)+' px');
+ if(ready){
+ const {a,b,fit,crop}=measure(item.x,item.y,w,h,t,k);
+ add(row,'span','가로 '+a.label+' PPI · '+a.status+'\n세로 '+b.label+' PPI · '+b.status);
+ for(const [title,p] of [['전체 보존',fit],['면 채우기',crop]])add(row,'span',title+'\n'+grade(p.metric)+'\n'+p.desc,p.metric.pass?'good':'low')
+ }
+ const btn=add(row,'button',active===i?'선택됨':'상세 보기');btn.setAttribute('aria-label',(i+1)+'번 '+btn.textContent);btn.disabled=active===i||busy;btn.onclick=()=>selectItem(i);
+ })
+}
+function papers(x,y,t){
+ $('compare').hidden=false;$('papers').replaceChildren();
+ const dir=$('orientation').value,wide=dir==='auto'?x>=y:dir==='wide';
+ [[841,594],[594,420],[420,297],[297,210],[210,148]].forEach(([l,s],i)=>{
+ const [w,h]=wide?[l,s]:[s,l],m=measure(x,y,w,h,t,1);
+ const row=add($('papers'),'div','','paper'),name='A'+(i+1);
+ add(row,'b',name+'　'+w+' × '+h+' mm');
+ for(const kind of ['fit','crop']){
+ const v=m[kind],btn=add(row,'button',$(kind).textContent+' · '+grade(v.metric)+'\n'+v.desc,v.metric.pass?'good':'low');
+ btn.id=name+'-'+kind;btn.setAttribute('aria-label',name+' '+btn.textContent);
+ btn.onclick=()=>{const k=scale[unit.value];$('w').value=w/k;$('h').value=h/k;mode=kind;center();render();$(kind).focus({preventScroll:true});$('layout').scrollIntoView()}
+ }
+ })
+}
+function render(){
+ const [x,y,w,h,t]=fields.map(i=>i.valueAsNumber),k=scale[unit.value];
+ for(const id of ['sheet','illustration','details','maximum','layout','compare'])$(id).hidden=true;
+ $('paperCanvas').width=0;$('message').value='';put('notice','복사 문구에는 파일명과 이미지를 넣지 않습니다.');
+ drawList(w,h,t,k);
+ if(!pixels(x)||!pixels(y))return put('status','가로와 세로 픽셀 수를 각각 1~10억 사이의 정수로 입력하세요.');
+ if(!valid(t))return put('status','목표 PPI를 0.0001~10억 사이로 입력하세요.');
+ const [tn,td]=fraction(t);
+ const max=n=>{const v=Number(BigInt(n)*25400n*td/tn);return v?(v/(1000*k)).toLocaleString('ko-KR',{maximumFractionDigits:6}):'< '+.001/k};
+ $('maximum').hidden=false;put('maxlabel','목표 '+t+' PPI에서 최대 출력 크기');put('size',max(x)+' × '+max(y)+' '+unit.value);
+ papers(x,y,t);
+ if(!valid(w*k)||!valid(h*k))return put('status','출력 길이를 입력하거나 아래 규격을 선택하세요. 각 길이는 0.0001~10억 mm 범위입니다.');
+ const {a,b,fit,crop,r,s,wide,same}=measure(x,y,w,h,t,k);
+ $('layout').hidden=$('details').hidden=$('sheet').hidden=false;
+ put('status',(a.pass&&b.pass?'두 축 모두 목표 충족':a.pass?'세로 픽셀 부족':b.pass?'가로 픽셀 부족':'두 축 모두 픽셀 부족')+' · 전체 면 기준');
+ put('a',a.label);put('b',b.label);put('sa',a.status);put('sb',b.status);
+ put('goal','목표 '+t+' PPI · 출력 면 전체에 필요한 최소 픽셀');put('min',a.min+' × '+b.min+' px');
+ put('ratio',same?'가로세로 비율 일치':'원본이 상대적으로 '+(wide?'넓음':'좁음')+' · '+fmt(Math.abs(r/s-1)*100)+'%');
+ put('ratios','가로 ÷ 세로　원본 '+fmt(r)+' / 출력 '+fmt(s));
+ const plan=mode==='fit'?fit:crop;
+ const edges=plan.horizontal?['왼쪽','오른쪽']:['위','아래'];
+ const p=pos[mode]??50;
+ $('align').hidden=same||mode==='stretch';
+ put('positionLabel',(mode==='fit'?'이미지':'출력 경계')+' 위치 · '+p+'%');$('offset').value=p;
+ put('startEdge',edges[0]);put('endEdge',edges[1]);
+ const part=n=>n.toLocaleString('ko-KR',{maximumFractionDigits:6})+' '+unit.value;
+ const split=p===50?'각 '+part(plan.total/2):edges[0]+' '+part(plan.total*p/100)+', '+edges[1]+' '+part(plan.total*(100-p)/100);
+ const issue=same?'여백·잘림·왜곡 없음':mode==='stretch'?'비율 변형 발생 · 원본보다 '+(wide?'홀쭉해짐':'넓어짐'):plan.desc+' ('+split+')';
+ const ok=mode==='stretch'?a.pass&&b.pass:plan.metric.pass;
+ const summary=$(mode).textContent+' 기준 '+(mode==='stretch'?'가로 '+a.label+' / 세로 '+b.label:plan.metric.label)+' PPI · 목표 '+(ok?'충족':'미달');
+ $('decision').className=ok?'':'warn';put('decision',summary+' · '+issue);
+ put('choices','전체 보존 '+grade(fit.metric)+' · '+fit.desc+' / 면 채우기 '+grade(crop.metric)+' · '+crop.desc);
+ for(const id of ['fit','crop','stretch'])$(id).setAttribute('aria-pressed',String(mode===id));
+ preview(r,s,same);
+ const inputs='출력 크기 '+w+' × '+h+' '+unit.value+' / 원본 '+fmt(x)+' × '+fmt(y)+' px / 목표 '+t+' PPI';
+ const info='원본 비율 최대 크기 '+$('size').textContent+'\n'+(!ok?'출력 크기를 줄이거나 더 큰 원본을 보내 주세요.':same?'해상도 기준을 충족합니다.':'이 배치로 진행해도 될지 확인 부탁드립니다.');
+ $('message').value=[inputs,summary,issue,info,'최종 색상과 재단은 출력 업체에 확인해 주세요.'].join('\n');
+ put('reportIn',inputs);put('reportDecision',$('decision').textContent);
+ put('reportAxes','가로 '+a.label+' PPI · '+a.status+'\n세로 '+b.label+' PPI · '+b.status+'\n최소 필요 픽셀 '+$('min').textContent+'\n'+$('ratio').textContent);put('reportInfo',info);
+ if($('include').checked){preview(r,s,same,true);put('caption',$('legend').textContent);$('illustration').hidden=false}
+}
+function discard(){
+ version++;selection++;items=[];active=-1;busy=false;thumb=null;center();
+ $('include').checked=false;file.value='';$('source').className='';
+}
+function init(kind){
+ discard();mode='fit';$('orientation').value='auto';
+ const values=kind==='a2'?[6000,4000,594,420,250]:kind==='demo'?[28000,4200,7,1.05,100]:[];
+ fields.forEach((el,i)=>el.value=values[i]??'');
+ unit.value=kind==='demo'?'m':'mm';previous=scale[unit.value];
+ put('source',values.length?'합성 예제 · 목표값은 연습용입니다.':'여러 파일을 선택하거나 픽셀 수를 입력하세요. 픽셀 직접 수정 시 목록이 해제됩니다.');render()
+}
+for(const id of ['demo','a2','reset'])$(id).onclick=()=>init(id);
+fields.forEach((el,i)=>el.oninput=()=>{
+ if(i<2){discard();put('source','직접 입력한 픽셀 수를 사용합니다.')}
+ if(i<4)center();render()
+});
+unit.onchange=()=>{
+ const next=scale[unit.value];
+ for(const el of fields.slice(2,4))if(el.value&&el.valueAsNumber>0){
+ const [n,q]=fraction(el.valueAsNumber),digits=String(q).length+String(next).length-2;
+ const s=String(n*BigInt(previous)).padStart(digits+1,'0');
+ el.value=digits?Number(s.slice(0,-digits)+'.'+s.slice(-digits)):s
+ }
+ previous=next;render()
+};
+$('offset').oninput=e=>{pos[mode]=e.target.valueAsNumber;render()};
+['startEdge','middle','endEdge'].forEach((id,i)=>$(id).onclick=()=>{pos[mode]=i*50;render()});
+$('orientation').onchange=$('include').onchange=render;
+$('printBtn').onclick=()=>{if(!$('sheet').hidden)window.print()};
+async function decode(f,previewNeeded){
+ const sig=new Uint8Array(await f.slice(0,8).arrayBuffer());
+ if(!(sig.join()==='137,80,78,71,13,10,26,10'||sig.slice(0,3).join()==='255,216,255'))throw Error();
+ const img=await createImageBitmap(f);
+ try{
+ const x=img.width,y=img.height;
+ let canvas=null;
+ if(previewNeeded){
+ const factor=Math.min(1,1800/Math.max(x,y));
+ canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(x*factor));canvas.height=Math.max(1,Math.round(y*factor));
+ canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height)
+ }
+ return {x,y,canvas}
+ }finally{img.close()}
+}
+function show(i,data){
+ active=i;thumb=data.canvas;center();$('include').checked=false;
+ $('x').value=data.x;$('y').value=data.y;
+ put('source','파일에서 읽음 · '+(i+1)+'번 · '+fmt(data.x)+' × '+fmt(data.y)+' px · 픽셀 직접 수정 시 목록 해제');
+}
+async function selectItem(i){
+ const token=++selection;$('source').className='';
+ $('include').checked=false;thumb=null;active=-1;$('x').value=$('y').value='';put('source','미리보기 준비 중…');render();
+ try{
+ const data=await decode(items[i].f,true);if(token!==selection)return;
+ show(i,data)
+ }catch{
+ if(token!==selection)return;
+ put('source','이미지를 다시 열 수 없습니다. 파일을 다시 선택하세요.')
+ }
+ render();$('status').focus({preventScroll:true});$('result').scrollIntoView({block:'center'})
+}
+$('stop').onclick=()=>{
+ version++;busy=false;
+ for(const row of items)if(!row.x&&!row.error)row.error='검사 중지';
+ if(active<0)put('source','검사를 중지했습니다.');render()
+};
+file.onchange=async()=>{
+ const files=Array.from(file.files);
+ discard();mode='fit';$('x').value=$('y').value='';
+ const id=version;
+ items=files.map(f=>({f}));busy=true;put('source','이미지를 순서대로 확인하는 중…');render();
+ for(let i=0;i<items.length;i++){
+ const item=items[i];
+ try{
+ const data=await decode(item.f,active<0);
+ if(id!==version)return;
+ item.x=data.x;item.y=data.y;
+ if(active<0){show(i,data);render()}
+ }catch{
+ if(id!==version)return;
+ item.error='읽기 오류 · PNG/JPG 확인'
+ }
+ if(i%10===9)put('progress',(i+1)+' / '+items.length+' 확인 중')
+ }
+ if(id!==version)return;
+ busy=false;
+ if(active<0){put('source','이미지를 읽을 수 없습니다. PNG/JPG를 다시 선택하거나 직접 입력하세요.');$('source').className='error'}
+ render()
+};
+window.addEventListener('resize',()=>{if(!$('layout').hidden){const r=$('x').value/$('y').value,s=$('w').value/$('h').value;preview(r,s,Math.abs(r/s-1)<1e-12)}});init('reset');
+</script></html>
