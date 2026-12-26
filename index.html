@@ -47,9 +47,21 @@ textarea{display:block;color:inherit;font:15px/1.65 inherit;font-family:inherit;
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{outline:3px solid #1760b1;outline-offset:3px}
 #status:focus-visible{outline-color:#fff}
 #rows button{margin:6px}
+.guide-settings{padding:9px 12px 2px;background:#eef4ee;border:1px solid #dbe8e0;border-radius:10px;margin-bottom:12px}
+.guide-settings>legend{font-weight:bold;padding:0 4px}.guide-settings small{display:block;margin-bottom:8px}
+#geometry{margin:12px 0 4px;font-weight:bold}#coverage{margin:4px 0 12px}
+#reportGeometry,#reportEdge{white-space:pre-line}#sourceEdge{margin:4px 0 14px;color:#286053;background:#eaf4ef;padding:10px;border-radius:8px}#sourceEdge.warn{color:#823400;background:#fff1dc}#reportEdge{font-size:10pt}.paper .size-note{display:block;font-weight:normal}
+@media print{#reportGeometry{font-size:10pt;margin:2mm 0}#sheet h2{break-after:avoid}#sheet figure{break-inside:avoid}#reportDecision{overflow-wrap:normal}}
+#edgeReview{padding:12px;background:#f2f6f2;border:1px solid #cbd6d2;border-radius:12px;margin:14px 0}
+#edgeReview h3{font-size:16px;margin:0 0 4px}#edgeReview p{font-size:14px;margin:8px 0}#edgeContrast{width:auto;margin:0 6px 0 0}#edgeReview label{margin:8px 0}
+.edge-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.edge-grid figure{margin:0;min-width:0}.edge-grid canvas{display:block;width:100%;height:auto;border:1px solid #a0ada4;border-radius:5px}.edge-grid figcaption{font-size:13px;margin:2px 0}
+@media(max-width:640px){.edge-grid{grid-template-columns:1fr}}
 </style>
 <main>
-<header><span>PRINT SIZE CHECK</span><span>0.7.1 · 검토판</span></header>
+<header><span>PRINT SIZE CHECK</span><span id="version-badge">0.8.2</span><div class="modes" role="group" aria-label="언어 / Language">
+<button type="button" id="lang-ko" lang="ko" aria-pressed="true">한국어</button>
+<button type="button" id="lang-en" lang="en" aria-pressed="false">English</button>
+</div></header>
 <h1>인쇄 전 체크</h1>
 <div class="line" style="margin-bottom:20px"><span>최종 출력 크기에서 이미지의 해상도를 확인하세요.</span>
 <div><button id="demo">7 m 시트지 예제</button> <button id="a2">A2 예제</button> <button id="reset">초기화</button></div></div>
@@ -59,8 +71,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <p id="source" role="status"></p>
 <div class="pair"><label>가로 (px)<input id="x" type="number" min="1" placeholder="픽셀 수"></label><label>세로 (px)<input id="y" type="number" min="1" placeholder="픽셀 수"></label></div>
 <hr>
-<div class="line"><h2>02　최종 출력 크기</h2><select id="unit" aria-label="출력 단위"><option>mm</option><option>cm</option><option>m</option></select></div>
+<div class="line"><h2>02　완성 재단 크기</h2><select id="unit" aria-label="출력 단위"><option>mm</option><option>cm</option><option>m</option></select></div>
 <div class="pair"><label>가로<input type="number" step="any" id="w"></label><label>세로<input type="number" step="any" id="h"></label></div>
+<fieldset class="guide-settings"><legend>도련과 안전 영역</legend>
+<div class="pair"><label>도련 (사방, mm)<input id="bleed" type="number" min="0" max="1000" step="any" value="0" aria-describedby="guideHelp"></label>
+<label>안전 거리 (안쪽, mm)<input id="safe" type="number" min="0" max="1000" step="any" value="0" aria-describedby="guideHelp"></label></div>
+<small id="guideHelp">도련은 재단선 바깥에, 안전 거리는 재단선 안쪽에 같은 값으로 사방에 적용합니다. 0은 사용 안 함입니다.</small></fieldset>
 <label>목표 PPI<input id="t" type="number" step="any" placeholder="출력 업체 지정값"></label>
 <small>출력 업체에 확인한 값을 입력하세요. 단위 변경 시 자동 환산됩니다. 최대 출력 크기만 보려면 원본 픽셀과 목표 PPI만 입력하세요.</small>
 </section>
@@ -81,9 +97,19 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <section id="layout" hidden>
 <div class="line"><h2>03　배치 미리보기</h2><div class="modes" role="group" aria-label="배치 방식"><button id="fit">전체 보존</button><button id="crop">면 채우기</button><button id="stretch">강제 맞춤</button></div></div>
 <b id="ratio"></b><div id="ratios"></div>
-<canvas id="preview" role="img" aria-label="출력 배치"></canvas>
+<canvas id="preview" role="img" aria-label="출력 배치" aria-describedby="legend geometry coverage sourceEdge"></canvas>
 <small id="legend"></small>
-<div id="align" hidden><label id="positionLabel" for="offset"></label><input id="offset" type="range" min="0" max="100" value="50"><div class="line"><button id="startEdge"></button><button id="middle">중앙</button><button id="endEdge"></button></div></div>
+<p id="geometry" hidden></p><p id="coverage" hidden></p><p id="sourceEdge" role="status" hidden></p>
+<section id="edgeReview" hidden aria-labelledby="edgeReviewTitle">
+<h3 id="edgeReviewTitle">재단 경계 확대 확인</h3>
+<p id="edgeReviewHelp">원본 배치의 사방 도련과 재단선 안쪽을 확대해 직접 확인합니다. 자동 합격·불합격 판정이 아닙니다.</p>
+<label><input id="edgeContrast" type="checkbox" autocomplete="off"> 옅은 색 차이 강조 (미리보기만)</label>
+<p id="edgeReviewLegend"></p>
+<div class="edge-grid"><figure><canvas id="edgeTop" width="640" height="120" role="img" aria-label="위쪽 재단 경계" aria-describedby="edgeReviewLegend"></canvas><figcaption>위쪽</figcaption></figure>
+<figure><canvas id="edgeRight" width="640" height="120" role="img" aria-label="오른쪽 재단 경계" aria-describedby="edgeReviewLegend"></canvas><figcaption>오른쪽</figcaption></figure>
+<figure><canvas id="edgeBottom" width="640" height="120" role="img" aria-label="아래쪽 재단 경계" aria-describedby="edgeReviewLegend"></canvas><figcaption>아래쪽</figcaption></figure>
+<figure><canvas id="edgeLeft" width="640" height="120" role="img" aria-label="왼쪽 재단 경계" aria-describedby="edgeReviewLegend"></canvas><figcaption>왼쪽</figcaption></figure></div>
+</section><div id="align" hidden><label id="positionLabel" for="offset"></label><input id="offset" type="range" min="0" max="100" value="50"><div class="line"><button id="startEdge"></button><button id="middle">중앙</button><button id="endEdge"></button></div></div>
 <div id="decision"></div><div id="choices"></div>
 <hr>
 <div class="line"><h2>04　고객 안내 문구</h2><button id="copy">결과 복사</button></div>
@@ -94,15 +120,48 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 <small>인쇄 설정에서 A4 세로를 선택하고 경로가 표시되지 않도록 머리글과 바닥글을 끄세요.</small></section>
 <footer>파일은 브라우저 안에서만 읽습니다. 업로드·추적·서버 연결이 없습니다.<br>
 파일의 DPI 태그를 바꿔도 픽셀 수와 출력 크기가 같으면 유효 PPI는 같습니다. 프린터 DPI(잉크 점 밀도)는 별개이며 색상·재단·최종 인쇄 품질은 보장하지 않습니다.</footer>
-</main><article id="sheet" hidden><header>PRINT SIZE CHECK　/　0.7.1</header><h1>출력 검토서</h1><p id="reportIn"></p><h2 id="reportDecision"></h2><figure id="illustration" hidden><canvas id="paperCanvas"></canvas><figcaption id="caption"></figcaption></figure><h2>전체 출력 면 기준</h2><p id="reportAxes"></p><p id="reportInfo"></p><hr><small>선택한 배치와 전체 면의 축별 판정은 다를 수 있습니다. 반올림 전 값으로 판정합니다. 색상·재단·최종 인쇄 품질은 출력 업체에 확인하세요.</small></article><div id="emptyPrint">출력 조건과 원본을 먼저 입력하세요.</div><script>
+</main><article id="sheet" hidden><header>PRINT SIZE CHECK　/　0.8.2</header><h1>출력 검토서</h1><p id="reportIn"></p><p id="reportGeometry" hidden></p><p id="reportEdge" hidden></p><h2 id="reportDecision"></h2><figure id="illustration" hidden><canvas id="paperCanvas"></canvas><figcaption id="caption"></figcaption></figure><h2>전체 출력 면 기준</h2><p id="reportAxes"></p><p id="reportInfo"></p><hr><small>선택한 배치와 전체 면의 축별 판정은 다를 수 있습니다. 반올림 전 값으로 판정합니다. 색상·재단·최종 인쇄 품질은 출력 업체에 확인하세요.</small></article><div id="emptyPrint">출력 조건과 원본을 먼저 입력하세요.</div><script>
 'use strict';
 const $=id=>document.getElementById(id), put=(id,s)=>$(id).textContent=s;
+let lang='ko', sourceText=['',''];
+try{if(localStorage.getItem('print-size-check-language')==='en')lang='en'}catch{}
+const tr=(ko,en)=>lang==='en'?en:ko;
+const locale=()=>tr('ko-KR','en-US');
+const setSource=(ko,en)=>{sourceText=[ko,en];put('source',tr(...sourceText))};
+const staticText={"인쇄 전 체크": "Print Size Check", "최종 출력 크기에서 이미지의 해상도를 확인하세요.": "Check image resolution at the final print size.", "7 m 시트지 예제": "7 m vinyl example", "A2 예제": "A2 example", "초기화": "Reset", "01　원본 이미지": "01　Source image", "PNG · JPG 여러 장 선택 가능": "PNG or JPG (one or more files)", "가로 (px)": "Width (px)", "세로 (px)": "Height (px)", "픽셀 수": "Pixels", "02　최종 출력 크기": "02　Final print size", "출력 단위": "Print size unit", "가로": "Width", "세로": "Height", "목표 PPI": "Target PPI", "출력 업체 지정값": "Printer’s requirement", "출력 업체에 확인한 값을 입력하세요. 단위 변경 시 자동 환산됩니다. 최대 출력 크기만 보려면 원본 픽셀과 목표 PPI만 입력하세요.": "Enter the PPI specified by your print provider. Dimensions convert when you change units. To see only the maximum print size, enter source pixels and the target PPI.", "가로 PPI": "Horizontal PPI", "세로 PPI": "Vertical PPI", "각 축의 픽셀 수 ÷ 출력 길이(in) · 전체 면을 채운 기준": "Pixels on each axis ÷ print length in inches, based on the full print area.", "원본 비율 기준 · 각 길이는 0.001 mm까지 내림": "At the source aspect ratio. Each dimension is rounded down to 0.001 mm.", "일괄 검사": "Batch check", "검사 중지": "Stop check", "파일명은 이 화면에서만 보입니다. 가로·세로 부족량은 전체 면 기준입니다. 여백과 잘림은 양쪽 합계입니다. 상세 보기를 누르면 해당 파일로 전환합니다.": "File names only appear here. Pixel shortfalls use the full print area. Blank space and crop amounts are totals across both edges. Choose Details to switch to that file.", "선택한 원본의 출력 규격 비교": "Compare paper sizes for the selected source", "용지 방향": "Paper orientation", "원본에 맞춤": "Match source", "가로형": "Landscape", "세로형": "Portrait", "배치를 누르면 모든 파일의 출력 크기가 변경됩니다. 길이는 mm 기준입니다.": "Choose a placement to change the print size for all files. Dimensions are in mm.", "03　배치 미리보기": "03　Placement preview", "배치 방식": "Placement mode", "전체 보존": "Fit (keep all)", "면 채우기": "Fill (crop)", "강제 맞춤": "Stretch", "출력 배치": "Print placement", "중앙": "Center", "04　고객 안내 문구": "04　Message for your client", "결과 복사": "Copy results", "고객 안내 문구": "Message for your client", "검토 후 복사해서 사용하세요. 파일명과 이미지는 포함되지 않습니다.": "Review before copying. File names and images are not included.", "05　선택한 파일의 출력 검토서": "05　Print review for the selected file", "인쇄 / PDF 저장": "Print / Save as PDF", "배치 미리보기 포함 (잘린 영역도 표시)": "Include placement preview (shows cropped areas)", "인쇄 설정에서 A4 세로를 선택하고 경로가 표시되지 않도록 머리글과 바닥글을 끄세요.": "In print settings, choose A4 portrait and disable headers and footers to keep the local file path out.", "파일은 브라우저 안에서만 읽습니다. 업로드·추적·서버 연결이 없습니다.": "Files are read in your browser only. No uploads, tracking, or server connections.", "파일의 DPI 태그를 바꿔도 픽셀 수와 출력 크기가 같으면 유효 PPI는 같습니다. 프린터 DPI(잉크 점 밀도)는 별개이며 색상·재단·최종 인쇄 품질은 보장하지 않습니다.": "Changing a file’s DPI tag does not change effective PPI if pixel dimensions and print size stay the same. Printer DPI (ink dot density) is separate. This tool does not guarantee color, trimming, or final print quality.", "출력 검토서": "Print review", "전체 출력 면 기준": "Full print area", "선택한 배치와 전체 면의 축별 판정은 다를 수 있습니다. 반올림 전 값으로 판정합니다. 색상·재단·최종 인쇄 품질은 출력 업체에 확인하세요.": "The selected placement and full-area axis results may differ. Results use unrounded values. Confirm color, trimming, and final print quality with your print provider.", "출력 조건과 원본을 먼저 입력하세요.": "Enter the print settings and source dimensions first.", "02　완성 재단 크기": "02　Final trim size", "도련과 안전 영역": "Bleed and safe area", "도련 (사방, mm)": "Bleed (mm per edge)", "안전 거리 (안쪽, mm)": "Safe inset (mm per edge)", "도련은 재단선 바깥에, 안전 거리는 재단선 안쪽에 같은 값으로 사방에 적용합니다. 0은 사용 안 함입니다.": "Bleed extends beyond the trim line. The safe inset measures inward from it. The same distance applies to all four edges. Enter 0 to disable either guide.", "PRINT SIZE CHECK　/　0.8.2": "PRINT SIZE CHECK / 0.8.2", "0.8.2": "0.8.2"};
+Object.assign(staticText,{"재단 경계 확대 확인":"Inspect trim edges at a larger scale","원본 배치의 사방 도련과 재단선 안쪽을 확대해 직접 확인합니다. 자동 합격·불합격 판정이 아닙니다.":"Inspect the four placed bleed edges and the area inside the trim. This is not an automatic pass/fail test.","옅은 색 차이 강조 (미리보기만)":"Enhance pale color differences (preview only)","위쪽 재단 경계":"Top trim edge","오른쪽 재단 경계":"Right trim edge","아래쪽 재단 경계":"Bottom trim edge","왼쪽 재단 경계":"Left trim edge","위쪽":"Top","오른쪽":"Right","아래쪽":"Bottom","왼쪽":"Left"});
+const staticNodes=[];
+const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest('script,style')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+for(let n=walker.nextNode();n;n=walker.nextNode()){
+ const key=n.data.trim(),english=staticText[key];
+ if(key&&typeof english==='string'&&english)staticNodes.push([n,'data',n.data,n.data.replace(key,english)])
+}
+for(const el of document.querySelectorAll('[aria-label],[placeholder],[title]')){
+ for(const attr of ['aria-label','placeholder','title']){
+ const v=el.getAttributeNode(attr);
+ if(v&&Object.hasOwn(staticText,v.value))staticNodes.push([v,'value',v.value,staticText[v.value]])
+ }
+}
+function applyLanguage(){
+ document.documentElement.lang=lang;
+ document.title=tr('인쇄 전 체크 · Print Size Check','Print Size Check');
+ for(const [n,k,ko,en] of staticNodes)n[k]=tr(ko,en);
+ for(const code of ['ko','en'])$('lang-'+code).setAttribute('aria-pressed',String(lang===code));
+ put('source',tr(...sourceText))
+}
+for(const code of ['ko','en'])$('lang-'+code).onclick=()=>{
+ if(lang===code)return;
+ lang=code;
+ try{localStorage.setItem('print-size-check-language',lang)}catch{}
+ applyLanguage();render();
+};
+applyLanguage();
 const fields=['x','y','w','h','t'].map($),file=$('file'),unit=$('unit'),scale={mm:1,cm:10,m:1000};
 let previous=1,version=0;
-const fmt=n=>n!==0&&Math.abs(n)<.001?n.toExponential(2):n.toLocaleString('ko-KR',{maximumFractionDigits:3});
-let thumb=null,mode='fit';
+const fmt=n=>n!==0&&Math.abs(n)<.001?n.toExponential(2):n.toLocaleString(locale(),{maximumFractionDigits:3});
+let thumb=null,mode='fit',sourceEdge=null,contrastThumb=null;
 for(const id of ['fit','crop','stretch'])$(id).onclick=()=>{mode=id;render()};
-function preview(r,s,same,paper=false){
+function preview(r,s,same,paper=false,job=null){
  const c=$(paper?'paperCanvas':'preview'),g=c.getContext('2d');
  const cw=c.width=paper?1780:c.clientWidth*2,ch=c.height=paper?560:c.clientHeight*2;
  const factor=mode==='stretch'?1:mode==='fit'?Math.min(1,s/r):Math.max(1,s/r);
@@ -124,7 +183,19 @@ function preview(r,s,same,paper=false){
  }
  g.strokeStyle='#153e36';g.lineWidth=4;g.strokeRect(-w/2,-h/2,w,h);
  g.lineWidth=2;g.setLineDash([9,8]);g.strokeStyle='white';g.strokeRect(-w/2,-h/2,w,h);
- put('legend',(thumb?'선택한 이미지':'픽셀 비율 모식도')+' · 점선은 출력 경계입니다. '+(same?'여백과 잘림이 없습니다.':mode==='crop'?'빨간 영역은 잘려 나갑니다.':mode==='fit'?'노란 영역은 여백입니다.':'가로와 세로를 각각 맞춰 모양이 변합니다.'));
+ if(job&&(job.bleed||job.safe)){
+ const border=(width,height,dash,color)=>{
+   const v=Math.min(w*width/job.fullW,w),q=Math.min(h*height/job.fullH,h);
+   g.strokeStyle='#111b18';g.lineWidth=7;g.setLineDash(dash);g.strokeRect(-v/2,-q/2,v,q);
+   g.strokeStyle=color;g.lineWidth=3;g.strokeRect(-v/2,-q/2,v,q)
+ };
+ if(job.bleed)border(job.trimW,job.trimH,[],'#fff');
+ if(job.safe)border(job.safeW,job.safeH,[4,5],'#d8ff8f');
+ }
+ put('legend',(thumb?tr('선택한 이미지',"Selected image"):tr('픽셀 비율 모식도',"Pixel ratio diagram"))+tr(' · 점선은 출력 경계입니다. '," · Dotted line: print boundary. ")+(same?tr('여백과 잘림이 없습니다.',"No blank space or cropping."):mode==='crop'?tr('빨간 영역은 잘려 나갑니다.',"Red marks cropped areas."):mode==='fit'?tr('노란 영역은 여백입니다.',"Yellow marks blank space."):tr('가로와 세로를 각각 맞춰 모양이 변합니다.',"Matching width and height independently changes the shape.")));
+ if(job&&(job.bleed||job.safe)){
+   put('legend',$('legend').textContent+' '+(job.bleed?tr('긴 점선: 도련 포함 외곽 · 실선: 재단선. ',"Long dashes: outer bleed edge. Solid line: trim line. "): tr('긴 점선: 재단선. ',"Long dashes: trim line. "))+(job.safe?tr('짧은 점선: 안전선.',"Short dashes: safe area boundary."):''));
+ }
 }
 $('copy').onclick=async()=>{
  const el=$('message'),value=el.value;
@@ -134,9 +205,9 @@ $('copy').onclick=async()=>{
  if(el.value!==value)return;
  el.focus();el.select();
  try{if(!document.execCommand('copy'))throw Error()}
- catch{return put('notice','자동 복사가 차단됐습니다. 선택된 문구를 Ctrl+C 또는 ⌘C로 복사하세요.')}
+ catch{return put('notice',tr('자동 복사가 차단됐습니다. 선택된 문구를 Ctrl+C 또는 ⌘C로 복사하세요.',"Automatic copying was blocked. Press Ctrl+C or ⌘C to copy the selected text."))}
  }
- if(el.value===value)put('notice','고객 안내 문구를 복사했습니다.')
+ if(el.value===value)put('notice',tr('고객 안내 문구를 복사했습니다.',"Client message copied."))
 };
 let items=[],active=-1,busy=false,selection=0,pos={fit:50,crop:50};
 const center=()=>pos={fit:50,crop:50};
@@ -147,6 +218,110 @@ function fraction(value){
  const power=b.length-Number(e);
  return [BigInt(a+b)*10n**BigInt(Math.max(0,-power)),10n**BigInt(Math.max(0,power))]
 }
+function jobSize(w,h,k){
+ const bleed=$('bleed').value===''&&!$('bleed').validity.badInput?0:$('bleed').valueAsNumber;
+ const safe=$('safe').value===''&&!$('safe').validity.badInput?0:$('safe').valueAsNumber;
+ if(![bleed,safe].every(n=>Number.isFinite(n)&&n>=0&&n<=1000))return null;
+ const extend=(v,inset,sign=1)=>{
+   const [a,b]=fraction(v),[c,d]=fraction(inset);
+   return Number(a*BigInt(k)*d+BigInt(2*sign)*c*b)/Number(b*d)
+ };
+ const trimW=extend(w,0),trimH=extend(h,0);
+ const fullW=extend(w,bleed),fullH=extend(h,bleed);
+ const safeW=extend(w,safe,-1),safeH=extend(h,safe,-1);
+ if(!valid(fullW)||!valid(fullH)||safeW<=0||safeH<=0)return null;
+ return {bleed,safe,trimW,trimH,fullW,fullH,safeW,safeH};
+}
+const mm=(a,b)=>fmt(a)+' × '+fmt(b)+' mm';
+function dimensions(job){
+ return tr('재단 ',"Trim size: ")+mm(job.trimW,job.trimH)
+ +(job.bleed?tr(' / 도련 포함 '," / Including bleed: ")+mm(job.fullW,job.fullH)+tr(' (사방 '," (")+fmt(job.bleed)+tr(' mm)',' mm per edge)'):'')
+ +(job.safe?tr(' / 안전 영역 '," / Safe area: ")+mm(job.safeW,job.safeH)+tr(' (안쪽 '," (")+fmt(job.safe)+tr(' mm)',' mm per edge)'):'');
+}
+function coverage(job,plan,p){
+ if(!job.bleed&&!job.safe)return '';
+ const caution=tr('배치 기하만 확인합니다. 불투명 도련 충족이나 글자·로고의 안전 영역 포함을 보증하지 않습니다.',"This checks placement geometry only; it does not certify opaque coverage or whether text and logos are inside the safe area.");
+ if(!job.bleed)return caution;
+ if(mode==='fit'&&plan.total>1e-10){
+   const gap=Math.max(p,100-p)*plan.total/100;
+   return (gap>=job.bleed?tr('배치상 여백이 도련을 다 채우지 못해 재단선까지 닿습니다. ',"The blank area extends through the bleed to the trim line. "):tr('배치상 도련 외곽까지 닿지 않는 여백이 있습니다. ',"The image leaves blank space along the outer bleed edge. "))+caution;
+ }
+ return tr('배치상 도련 외곽까지 닿습니다. ',"The image placement reaches the outer bleed edge. ")+caution;
+}
+// Inspect the selected original's four outermost pixel rows/columns, not its scaled thumbnail.
+// A source-edge check is deliberately independent of placement, crop, and safe-area geometry.
+function scanSourceEdge(img){
+ const x=img.width,y=img.height;
+ if(x>32768||y>32768)return {state:'skipped'};
+ try{
+  const c=document.createElement('canvas'),er=[];
+  for(const [sx,sy,w,h] of [[0,0,x,1],[x-1,0,1,y],[0,y-1,x,1],[0,0,1,y]]){
+   c.width=w;c.height=h;
+   const g=c.getContext('2d',{willReadFrequently:true});
+   g.drawImage(img,sx,sy,w,h,0,0,w,h);
+   const a=g.getImageData(0,0,w,h).data;
+   let count=0;
+   for(let i=3;i<a.length;i+=4)if(a[i]<255)count++;
+   er.push(count);
+  }
+  c.width=c.height=1;
+  return {state:'checked',edges:er};
+ }catch{return {state:'skipped'}}
+}
+function edgeMessage(){
+ if(!sourceEdge)return '';
+ if(sourceEdge.state==='skipped')return tr('원본 외곽 1px: 검사하지 못했습니다. 자동 판정 없이 투명도와 도련을 직접 확인하세요.','Source outer 1 px: not inspected. Manually check transparency and bleed.');
+ const names=lang==='en'?['top','right','bottom','left']:['위','오른쪽','아래','왼쪽'];
+ const found=sourceEdge.edges.map((n,i)=>n?names[i]:null).filter(Boolean);
+ const extra=tr('원본의 바깥 한 줄만 검사하며 내부 투명도·잘린 영역·실제 도련 충족은 판정하지 않습니다.','Only the outermost row or column on each source edge is checked; interior transparency, cropping and actual bleed coverage are not certified.');
+ return (found.length?tr('주의 · 원본 외곽 1px에 투명 또는 반투명 픽셀: ','Caution · transparent or semi-transparent pixels on source outer 1 px: ')+found.join(', '):tr('원본 외곽 1px: 투명 또는 반투명 픽셀 없음.','Source outer 1 px: no transparent or semi-transparent pixels detected.'))+' '+extra;
+}
+// Review aid only: preserve alpha, magnify differences from white in RGB.
+// The display copy is independent of the source, resolution, ordinary preview and printed report.
+function enhancedThumb(){
+ if(contrastThumb)return contrastThumb;
+ if(!thumb)return null;
+ try{
+  const c=document.createElement('canvas');c.width=thumb.width;c.height=thumb.height;
+  const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(thumb,0,0);
+  const im=g.getImageData(0,0,c.width,c.height);
+  for(let i=0;i<im.data.length;i+=4)for(let j=0;j<3;j++)im.data[i+j]=255-Math.min(255,(255-im.data[i+j])*12);
+  g.putImageData(im,0,0);return contrastThumb=c;
+ }catch{return null}
+}
+function reviewEdges(job,r,s,p){
+ if(!thumb||!job.bleed||!Number.isFinite(120/job.bleed))return;
+ const requested=$('edgeContrast').checked,img=requested?enhancedThumb():thumb;
+ const display=img||thumb;
+ $('edgeReview').hidden=false;
+ const W=job.fullW,H=job.fullH;
+ const factor=mode==='fit'?Math.min(W/r,H):mode==='crop'?Math.max(W/r,H):H;
+ const iw=mode==='stretch'?W:r*factor,ih=mode==='stretch'?H:factor;
+ const ox=(W-iw)*p/100,oy=(H-ih)*p/100;
+ const axes=[['edgeTop',W,H,0],['edgeRight',H,W,1],['edgeBottom',W,H,2],['edgeLeft',H,W,3]];
+ for(const [id,length,cross,i] of axes){
+  const c=$(id),g=c.getContext('2d');
+  const a=c.width,b=c.height,depth=Math.min(cross,job.bleed*3),sx=a/length,sy=b/depth;
+  g.setTransform(1,0,0,1,0,0);
+  g.fillStyle='#f8d984';g.fillRect(0,0,a,b);
+  // All four strips point inward, from outer edge (top) to image interior (bottom).
+  if(i===0)g.setTransform(sx,0,0,sy,0,0);
+  if(i===1)g.setTransform(0,-sy,sx,0,0,sy*W);
+  if(i===2)g.setTransform(sx,0,0,-sy,0,sy*H);
+  if(i===3)g.setTransform(0,sy,sx,0,0,0);
+  g.save();g.beginPath();g.rect(ox,oy,iw,ih);g.clip();
+  // Gray indicates the transparent portion of the source; yellow is outside its placed rectangle.
+  g.fillStyle='#b7c4bd';g.fillRect(ox,oy,iw,ih);
+  g.drawImage(display,ox,oy,iw,ih);g.restore();
+  g.setTransform(1,0,0,1,0,0);
+  const line=b*job.bleed/depth;
+  g.strokeStyle='#14362f';g.lineWidth=4;g.setLineDash([]);g.beginPath();g.moveTo(0,line);g.lineTo(a,line);g.stroke();
+  g.strokeStyle='#fff';g.lineWidth=1.5;g.setLineDash([7,5]);g.beginPath();g.moveTo(0,line);g.lineTo(a,line);g.stroke();g.setLineDash([]);
+ }
+ put('edgeReviewLegend',tr('각 그림 위쪽: 도련 외곽 · 점선: 재단선 · 아래쪽: 안쪽 영역. 가장자리 전체 길이를 그대로 펼치고 안쪽 깊이를 확대했습니다. 노란색은 배치 여백, 회색은 투명 이미지 뒤 확인용 색입니다. 축소 미리보기이므로 미세한 픽셀이나 실제 인쇄 색은 별도 확인하세요.','In each strip: top = outer bleed edge; dashed line = trim; bottom = inside trim. The full edge is spread across the strip and the inward depth enlarged. Yellow denotes placement gaps; gray backs transparent image areas. This scaled preview does not certify individual pixels or actual printed color.')
+ +(requested?(img?tr(' 색상 차이는 흰색을 기준으로 12배 강조했습니다. 실제 출력과 검토서에는 적용되지 않습니다.',' Color differences from white are amplified 12×. Neither actual output nor the printed review is changed.'):tr(' 강조 미리보기를 만들지 못했습니다. 일반 미리보기로 표시합니다.',' Could not make the enhanced preview. Showing normal colors.')):''));
+}
+$('edgeContrast').onchange=render;
 function axis(px,length,k,t){
  const [l,q]=fraction(length),[target,u]=fraction(t);
  const n=BigInt(px)*127n*q,d=l*BigInt(k)*5n;
@@ -161,7 +336,7 @@ function axis(px,length,k,t){
  label=(s.slice(0,-digits)+'.'+s.slice(-digits)).replace(/0+$/,'').replace(/\.$/,'');break
  }
  }
- return {label,min:min.toLocaleString('ko-KR'),pass,status:pass?'충족':(min-BigInt(px)).toLocaleString('ko-KR')+' px 부족'}
+ return {label,min:min.toLocaleString(locale()),pass,status:pass?tr('충족',"Meets target"):(min-BigInt(px)).toLocaleString(locale())+tr(' px 부족'," px short")}
 }
 function measure(x,y,w,h,t,k){
  const a=axis(x,w,k,t),b=axis(y,h,k,t);
@@ -169,44 +344,47 @@ function measure(x,y,w,h,t,k){
  function plan(fit){
  const horizontal=fit?!wide:wide,metric=horizontal?b:a;
  const total=Math.abs(x*h-y*w)/(horizontal?y:x);
- return {horizontal,metric,total,desc:same?'비율 일치':(horizontal?'좌우':'위아래')+(fit?' 여백 합계 ':' 잘림 합계 ')+fmt(total)+' '+(k===1?'mm':k===10?'cm':'m')}
+ return {horizontal,metric,total,desc:same?tr('비율 일치',"Matching aspect ratio"):tr((horizontal?'좌우':'위아래')+(fit?' 여백 합계 ':' 잘림 합계 '),(horizontal?'Horizontal':'Vertical')+(fit?' blank space (total): ':' crop (total): '))+fmt(total)+' '+(k===1?'mm':k===10?'cm':'m')}
  }
  return {a,b,r,s,wide,same,fit:plan(true),crop:plan(false)}
 }
 function add(parent,tag,content,cls=''){
  const el=document.createElement(tag);el.textContent=content;el.className=cls;parent.append(el);return el
 }
-const grade=a=>a.label+' PPI · '+(a.pass?'충족':'미달');
-function drawList(w,h,t,k){
+const grade=a=>a.label+' PPI · '+(a.pass?tr('충족',"Meets target"):tr('미달',"Below target"));
+function drawList(w,h,t,k,job){
  $('batch').hidden=items.length<2;
  $('rows').replaceChildren();
  if(items.length<2)return;
  const ready=valid(w*k)&&valid(h*k)&&valid(t);
  const done=items.filter(e=>e.x||e.error).length,bad=items.filter(e=>e.error).length;
  $('stop').hidden=!busy;
- put('progress',done+' / '+items.length+' 확인 · 정상 '+(done-bad)+' · 오류 '+bad+(busy?' · 읽는 중':''));
- put('conditions',ready?w+' × '+h+' '+unit.value+' · 목표 '+t+' PPI':'출력 크기와 목표 PPI를 입력하세요.');
+ put('progress',tr(done+' / '+items.length+' 확인 · 정상 '+(done-bad)+' · 오류 '+bad+(busy?' · 읽는 중':''),done+' / '+items.length+' checked · '+(done-bad)+' valid · '+bad+(bad===1?' error':' errors')+(busy?' · reading…':'')));
+ put('conditions',ready?(job?.bleed?dimensions(job):w+' × '+h+' '+unit.value)+tr(' · 목표 '," · target ")+t+' PPI':tr('출력 크기와 목표 PPI를 입력하세요.',"Enter the print size and target PPI."));
  items.forEach((item,i)=>{
  const row=add($('rows'),'div','','entry'+(active===i?' selected':''));
  const name=add(row,'b',(i+1)+'. '+item.f.name);
  name.dir='auto';
- if(!item.x){add(row,'span',item.error||'대기 중','low');return}
+ if(!item.x){add(row,'span',(item.error==='stopped'?tr('검사 중지','Check stopped'):item.error==='read'?tr('읽기 오류 · PNG/JPG 확인','Read error · check PNG/JPG format'):tr('대기 중','Waiting')),'low');return}
  name.append(document.createElement('br'),fmt(item.x)+' × '+fmt(item.y)+' px');
  if(ready){
  const {a,b,fit,crop}=measure(item.x,item.y,w,h,t,k);
- add(row,'span','가로 '+a.label+' PPI · '+a.status+'\n세로 '+b.label+' PPI · '+b.status);
- for(const [title,p] of [['전체 보존',fit],['면 채우기',crop]])add(row,'span',title+'\n'+grade(p.metric)+'\n'+p.desc,p.metric.pass?'good':'low')
+ add(row,'span',tr('가로 ',"Horizontal ")+a.label+' PPI · '+a.status+tr('\n세로 ','\nVertical ')+b.label+' PPI · '+b.status);
+ for(const [title,p] of [[$('fit').textContent,fit],[$('crop').textContent,crop]])add(row,'span',title+'\n'+grade(p.metric)+'\n'+p.desc,p.metric.pass?'good':'low')
  }
- const btn=add(row,'button',active===i?'선택됨':'상세 보기');btn.setAttribute('aria-label',(i+1)+'번 '+btn.textContent);btn.disabled=active===i||busy;btn.onclick=()=>selectItem(i);
+ const btn=add(row,'button',active===i?tr('선택됨',"Selected"):tr('상세 보기',"Details"));btn.setAttribute('aria-label',tr((i+1)+'번 '+btn.textContent,'File '+(i+1)+': '+btn.textContent));btn.disabled=active===i||busy;btn.onclick=()=>selectItem(i);
  })
 }
 function papers(x,y,t){
  $('compare').hidden=false;$('papers').replaceChildren();
  const dir=$('orientation').value,wide=dir==='auto'?x>=y:dir==='wide';
  [[841,594],[594,420],[420,297],[297,210],[210,148]].forEach(([l,s],i)=>{
- const [w,h]=wide?[l,s]:[s,l],m=measure(x,y,w,h,t,1);
+ const [w,h]=wide?[l,s]:[s,l],job=jobSize(w,h,1);
  const row=add($('papers'),'div','','paper'),name='A'+(i+1);
- add(row,'b',name+'　'+w+' × '+h+' mm');
+ const label=add(row,'b',name+'　'+w+' × '+h+' mm');
+ if(!job){add(row,'span',tr('이 규격에는 현재 도련·안전 값을 적용할 수 없습니다.',"The current bleed or safe inset does not fit this paper size."),'low');return}
+ if(job.bleed)add(label,'small',tr('도련 포함 ',"Including bleed: ")+mm(job.fullW,job.fullH),'size-note');
+ const m=measure(x,y,job.fullW,job.fullH,t,1);
  for(const kind of ['fit','crop']){
  const v=m[kind],btn=add(row,'button',$(kind).textContent+' · '+grade(v.metric)+'\n'+v.desc,v.metric.pass?'good':'low');
  btn.id=name+'-'+kind;btn.setAttribute('aria-label',name+' '+btn.textContent);
@@ -215,62 +393,84 @@ function papers(x,y,t){
  })
 }
 function render(){
- const [x,y,w,h,t]=fields.map(i=>i.valueAsNumber),k=scale[unit.value];
- for(const id of ['sheet','illustration','details','maximum','layout','compare'])$(id).hidden=true;
- $('paperCanvas').width=0;$('message').value='';put('notice','복사 문구에는 파일명과 이미지를 넣지 않습니다.');
- drawList(w,h,t,k);
- if(!pixels(x)||!pixels(y))return put('status','가로와 세로 픽셀 수를 각각 1~10억 사이의 정수로 입력하세요.');
- if(!valid(t))return put('status','목표 PPI를 0.0001~10억 사이로 입력하세요.');
+ const [x,y,trimW,trimH,t]=fields.map(i=>i.valueAsNumber),inputK=scale[unit.value];
+ const trimReady=valid(trimW*inputK)&&valid(trimH*inputK);
+ const job=trimReady?jobSize(trimW,trimH,inputK):null;
+ const k=job?.bleed?1:inputK,w=job?.bleed?job.fullW:trimW,h=job?.bleed?job.fullH:trimH;
+ const guides=!!(job?.bleed||job?.safe);
+ for(const id of ['sheet','illustration','details','maximum','layout','compare','geometry','coverage','reportGeometry','sourceEdge','reportEdge','edgeReview'])$(id).hidden=true;
+ $('paperCanvas').width=0;$('message').value='';put('notice',tr('복사 문구에는 파일명과 이미지를 넣지 않습니다.',"The copied message excludes file names and images."));
+ drawList(job?w:NaN,job?h:NaN,t,k,job);
+ if(!pixels(x)||!pixels(y))return put('status',tr('가로와 세로 픽셀 수를 각각 1~10억 사이의 정수로 입력하세요.',"Enter a whole number from 1 to 1 billion for each pixel dimension."));
+ if(!valid(t))return put('status',tr('목표 PPI를 0.0001~10억 사이로 입력하세요.',"Enter a target PPI from 0.0001 to 1 billion."));
  const [tn,td]=fraction(t);
- const max=n=>{const v=Number(BigInt(n)*25400n*td/tn);return v?(v/(1000*k)).toLocaleString('ko-KR',{maximumFractionDigits:6}):'< '+.001/k};
- $('maximum').hidden=false;put('maxlabel','목표 '+t+' PPI에서 최대 출력 크기');put('size',max(x)+' × '+max(y)+' '+unit.value);
+ const max=n=>{const v=Number(BigInt(n)*25400n*td/tn);return v?(v/(1000*inputK)).toLocaleString(locale(),{maximumFractionDigits:6}):'< '+.001/inputK};
+ $('maximum').hidden=false;put('maxlabel',tr('목표 '+t+' PPI에서 최대 출력 크기','Maximum print size at '+t+' PPI'));put('size',max(x)+' × '+max(y)+' '+unit.value);
  papers(x,y,t);
- if(!valid(w*k)||!valid(h*k))return put('status','출력 길이를 입력하거나 아래 규격을 선택하세요. 각 길이는 0.0001~10억 mm 범위입니다.');
+ if(!trimReady)return put('status',tr('출력 길이를 입력하거나 아래 규격을 선택하세요. 각 길이는 0.0001~10억 mm 범위입니다.',"Enter print dimensions or choose a paper size below. Each dimension must be between 0.0001 and 1 billion mm."));
+ if(!job)return put('status',tr('도련과 안전 거리는 각각 0~1,000 mm입니다. 안전 거리는 재단 길이의 절반보다 작아야 하며 도련 포함 길이는 10억 mm 이하여야 합니다.',"Bleed and safe inset must each be between 0 and 1,000 mm. The safe inset must be less than half of each trim dimension, and each dimension including bleed must be no more than 1 billion mm."));
  const {a,b,fit,crop,r,s,wide,same}=measure(x,y,w,h,t,k);
  $('layout').hidden=$('details').hidden=$('sheet').hidden=false;
- put('status',(a.pass&&b.pass?'두 축 모두 목표 충족':a.pass?'세로 픽셀 부족':b.pass?'가로 픽셀 부족':'두 축 모두 픽셀 부족')+' · 전체 면 기준');
+ put('status',(a.pass&&b.pass?tr('두 축 모두 목표 충족',"Both axes meet target"):a.pass?tr('세로 픽셀 부족',"Too few pixels vertically"):b.pass?tr('가로 픽셀 부족',"Too few pixels horizontally"):tr('두 축 모두 픽셀 부족',"Too few pixels on both axes"))+' · '+(job.bleed?tr('도련 포함 면 기준',"full area including bleed"):tr('전체 면 기준',"full print area")));
  put('a',a.label);put('b',b.label);put('sa',a.status);put('sb',b.status);
- put('goal','목표 '+t+' PPI · 출력 면 전체에 필요한 최소 픽셀');put('min',a.min+' × '+b.min+' px');
- put('ratio',same?'가로세로 비율 일치':'원본이 상대적으로 '+(wide?'넓음':'좁음')+' · '+fmt(Math.abs(r/s-1)*100)+'%');
- put('ratios','가로 ÷ 세로　원본 '+fmt(r)+' / 출력 '+fmt(s));
+ put('goal',tr('목표 '+t+' PPI · 출력 면 전체에 필요한 최소 픽셀','Target '+t+' PPI · minimum pixels for the full print area'));put('min',a.min+' × '+b.min+' px');
+ put('ratio',same?tr('가로세로 비율 일치',"Matching aspect ratios"):tr('원본이 상대적으로 '+(wide?'넓음':'좁음'),'Source is proportionally '+(wide?'wider':'narrower'))+' · '+fmt(Math.abs(r/s-1)*100)+'%');
+ put('ratios',tr('가로 ÷ 세로　원본 ','Width ÷ height · source ')+fmt(r)+tr(' / 출력 ',' / print ')+fmt(s));
  const plan=mode==='fit'?fit:crop;
- const edges=plan.horizontal?['왼쪽','오른쪽']:['위','아래'];
+ const edges=plan.horizontal?[tr('왼쪽','Left'),tr('오른쪽','Right')]:[tr('위','Top'),tr('아래','Bottom')];
  const p=pos[mode]??50;
  $('align').hidden=same||mode==='stretch';
- put('positionLabel',(mode==='fit'?'이미지':'출력 경계')+' 위치 · '+p+'%');$('offset').value=p;
+ put('positionLabel',tr((mode==='fit'?'이미지':'출력 경계')+' 위치',(mode==='fit'?'Image':'Print boundary')+' position')+' · '+p+'%');$('offset').value=p;
  put('startEdge',edges[0]);put('endEdge',edges[1]);
- const part=n=>n.toLocaleString('ko-KR',{maximumFractionDigits:6})+' '+unit.value;
- const split=p===50?'각 '+part(plan.total/2):edges[0]+' '+part(plan.total*p/100)+', '+edges[1]+' '+part(plan.total*(100-p)/100);
- const issue=same?'여백·잘림·왜곡 없음':mode==='stretch'?'비율 변형 발생 · 원본보다 '+(wide?'홀쭉해짐':'넓어짐'):plan.desc+' ('+split+')';
+ const part=n=>n.toLocaleString(locale(),{maximumFractionDigits:6})+' '+(job.bleed?'mm':unit.value);
+ const split=p===50?tr('각 '+part(plan.total/2),part(plan.total/2)+' per edge'):edges[0]+' '+part(plan.total*p/100)+', '+edges[1]+' '+part(plan.total*(100-p)/100);
+ const issue=same?tr('여백·잘림·왜곡 없음',"No blank space, cropping, or distortion"):mode==='stretch'?tr('비율 변형 발생 · 원본보다 '+(wide?'홀쭉해짐':'넓어짐'),'Distortion · '+(wide?'narrower':'wider')+' than the source'):plan.desc+' ('+split+')';
  const ok=mode==='stretch'?a.pass&&b.pass:plan.metric.pass;
- const summary=$(mode).textContent+' 기준 '+(mode==='stretch'?'가로 '+a.label+' / 세로 '+b.label:plan.metric.label)+' PPI · 목표 '+(ok?'충족':'미달');
+ const summary=$(mode).textContent+tr(' 기준 ',': ')+(mode==='stretch'?tr('가로 ',"Horizontal ")+a.label+tr(' / 세로 ',' / vertical ')+b.label:plan.metric.label)+tr(' PPI · 목표 ',' PPI · ')+(ok?tr('충족',"Meets target"):tr('미달',"Below target"));
  $('decision').className=ok?'':'warn';put('decision',summary+' · '+issue);
- put('choices','전체 보존 '+grade(fit.metric)+' · '+fit.desc+' / 면 채우기 '+grade(crop.metric)+' · '+crop.desc);
+ put('choices',$('fit').textContent+' '+grade(fit.metric)+' · '+fit.desc+' / '+$('crop').textContent+' '+grade(crop.metric)+' · '+crop.desc);
  for(const id of ['fit','crop','stretch'])$(id).setAttribute('aria-pressed',String(mode===id));
- preview(r,s,same);
- const inputs='출력 크기 '+w+' × '+h+' '+unit.value+' / 원본 '+fmt(x)+' × '+fmt(y)+' px / 목표 '+t+' PPI';
- const info='원본 비율 최대 크기 '+$('size').textContent+'\n'+(!ok?'출력 크기를 줄이거나 더 큰 원본을 보내 주세요.':same?'해상도 기준을 충족합니다.':'이 배치로 진행해도 될지 확인 부탁드립니다.');
- $('message').value=[inputs,summary,issue,info,'최종 색상과 재단은 출력 업체에 확인해 주세요.'].join('\n');
+ preview(r,s,same,false,job);
+ reviewEdges(job,r,s,p);
+ const dim=guides?dimensions(job):'',caution=coverage(job,plan,p);
+ if(guides){
+   for(const id of ['geometry','coverage','reportGeometry'])$(id).hidden=false;
+   put('geometry',dim);put('coverage',caution);put('reportGeometry',dim+'\n'+caution);
+ }
+ const edge=edgeMessage();
+ if(edge){
+   for(const id of ['sourceEdge','reportEdge']){$(id).hidden=false;put(id,edge)}
+   $('sourceEdge').className=sourceEdge.state!=='checked'||sourceEdge.edges.some(n=>n)?'warn':'';
+ }
+ const inputs=(guides?tr('재단 크기 ',"Trim size: ")+trimW+' × '+trimH+' '+unit.value:tr('출력 크기 ',"Print size ")+w+' × '+h+' '+unit.value)+tr(' / 원본 '," / Source ")+fmt(x)+' × '+fmt(y)+tr(' px / 목표 '," px / Target ")+t+' PPI';
+ const info=tr('원본 비율 최대 크기 ','Maximum size at source aspect ratio: ')+$('size').textContent+'\n'+(!ok?tr('출력 크기를 줄이거나 더 큰 원본을 보내 주세요.',"Please reduce the print size or send a higher-resolution source."):same?tr('해상도 기준을 충족합니다.',"The image meets the resolution requirement."):tr('이 배치로 진행해도 될지 확인 부탁드립니다.',"Please confirm whether we should proceed with this placement."));
+ $('message').value=[inputs,...(guides?[dim,caution]:[]),...(edge?[edge]:[]),summary,issue,info,tr('최종 색상과 재단은 출력 업체에 확인해 주세요.',"Confirm final color and trimming with your print provider.")].join('\n');
  put('reportIn',inputs);put('reportDecision',$('decision').textContent);
- put('reportAxes','가로 '+a.label+' PPI · '+a.status+'\n세로 '+b.label+' PPI · '+b.status+'\n최소 필요 픽셀 '+$('min').textContent+'\n'+$('ratio').textContent);put('reportInfo',info);
- if($('include').checked){preview(r,s,same,true);put('caption',$('legend').textContent);$('illustration').hidden=false}
+ put('reportAxes',tr('가로 ',"Horizontal ")+a.label+' PPI · '+a.status+tr('\n세로 ','\nVertical ')+b.label+' PPI · '+b.status+tr('\n최소 필요 픽셀 ','\nMinimum pixels: ')+$('min').textContent+'\n'+$('ratio').textContent);put('reportInfo',info);
+ if($('include').checked){preview(r,s,same,true,job);put('caption',$('legend').textContent);$('illustration').hidden=false}
+}
+function clearEdgeCanvases(){
+ for(const id of ['edgeTop','edgeRight','edgeBottom','edgeLeft']){
+  const c=$(id);c.getContext('2d').clearRect(0,0,c.width,c.height)
+ }
 }
 function discard(){
- version++;selection++;items=[];active=-1;busy=false;thumb=null;center();
+ version++;selection++;items=[];active=-1;busy=false;thumb=null;sourceEdge=null;contrastThumb=null;$('edgeContrast').checked=false;clearEdgeCanvases();center();
  $('include').checked=false;file.value='';$('source').className='';
 }
 function init(kind){
- discard();mode='fit';$('orientation').value='auto';
+ discard();mode='fit';$('bleed').value=$('safe').value=0;$('orientation').value='auto';
  const values=kind==='a2'?[6000,4000,594,420,250]:kind==='demo'?[28000,4200,7,1.05,100]:[];
  fields.forEach((el,i)=>el.value=values[i]??'');
  unit.value=kind==='demo'?'m':'mm';previous=scale[unit.value];
- put('source',values.length?'합성 예제 · 목표값은 연습용입니다.':'여러 파일을 선택하거나 픽셀 수를 입력하세요. 픽셀 직접 수정 시 목록이 해제됩니다.');render()
+ setSource(values.length?'합성 예제 · 목표값은 연습용입니다.':'여러 파일을 선택하거나 픽셀 수를 입력하세요. 픽셀 직접 수정 시 목록이 해제됩니다.',values.length?'Synthetic example · target is for illustration only.':'Select one or more files, or enter the pixel dimensions. Editing the pixel dimensions clears the file list.');render()
 }
 for(const id of ['demo','a2','reset'])$(id).onclick=()=>init(id);
 fields.forEach((el,i)=>el.oninput=()=>{
- if(i<2){discard();put('source','직접 입력한 픽셀 수를 사용합니다.')}
+ if(i<2){discard();setSource('직접 입력한 픽셀 수를 사용합니다.','Using manually entered pixel dimensions.')}
  if(i<4)center();render()
 });
+for(const id of ['bleed','safe'])$(id).oninput=()=>render();
 unit.onchange=()=>{
  const next=scale[unit.value];
  for(const el of fields.slice(2,4))if(el.value&&el.valueAsNumber>0){
@@ -296,36 +496,36 @@ async function decode(f,previewNeeded){
  canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(x*factor));canvas.height=Math.max(1,Math.round(y*factor));
  canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height)
  }
- return {x,y,canvas}
+ return {x,y,canvas,edge:previewNeeded?scanSourceEdge(img):null}
  }finally{img.close()}
 }
 function show(i,data){
- active=i;thumb=data.canvas;center();$('include').checked=false;
+ active=i;thumb=data.canvas;sourceEdge=data.edge;contrastThumb=null;$('edgeContrast').checked=false;center();$('include').checked=false;
  $('x').value=data.x;$('y').value=data.y;
- put('source','파일에서 읽음 · '+(i+1)+'번 · '+fmt(data.x)+' × '+fmt(data.y)+' px · 픽셀 직접 수정 시 목록 해제');
+ setSource('파일에서 읽음 · '+(i+1)+'번 · '+fmt(data.x)+' × '+fmt(data.y)+' px · 픽셀 직접 수정 시 목록 해제','Read from file '+(i+1)+' · '+fmt(data.x)+' × '+fmt(data.y)+' px · editing pixels clears the file list');
 }
 async function selectItem(i){
  const token=++selection;$('source').className='';
- $('include').checked=false;thumb=null;active=-1;$('x').value=$('y').value='';put('source','미리보기 준비 중…');render();
+ $('include').checked=false;thumb=null;sourceEdge=null;contrastThumb=null;$('edgeContrast').checked=false;clearEdgeCanvases();active=-1;$('x').value=$('y').value='';setSource('미리보기 준비 중…','Preparing preview…');render();
  try{
  const data=await decode(items[i].f,true);if(token!==selection)return;
  show(i,data)
  }catch{
  if(token!==selection)return;
- put('source','이미지를 다시 열 수 없습니다. 파일을 다시 선택하세요.')
+ setSource('이미지를 다시 열 수 없습니다. 파일을 다시 선택하세요.','Could not reopen the image. Select the file again.')
  }
  render();$('status').focus({preventScroll:true});$('result').scrollIntoView({block:'center'})
 }
 $('stop').onclick=()=>{
  version++;busy=false;
- for(const row of items)if(!row.x&&!row.error)row.error='검사 중지';
- if(active<0)put('source','검사를 중지했습니다.');render()
+ for(const row of items)if(!row.x&&!row.error)row.error='stopped';
+ if(active<0)setSource('검사를 중지했습니다.','Check stopped.');render()
 };
 file.onchange=async()=>{
  const files=Array.from(file.files);
  discard();mode='fit';$('x').value=$('y').value='';
  const id=version;
- items=files.map(f=>({f}));busy=true;put('source','이미지를 순서대로 확인하는 중…');render();
+ items=files.map(f=>({f}));busy=true;setSource('이미지를 순서대로 확인하는 중…','Checking images in order…');render();
  for(let i=0;i<items.length;i++){
  const item=items[i];
  try{
@@ -335,14 +535,14 @@ file.onchange=async()=>{
  if(active<0){show(i,data);render()}
  }catch{
  if(id!==version)return;
- item.error='읽기 오류 · PNG/JPG 확인'
+ item.error='read'
  }
- if(i%10===9)put('progress',(i+1)+' / '+items.length+' 확인 중')
+ if(i%10===9)put('progress',(i+1)+' / '+items.length+tr(' 확인 중',' checked so far'))
  }
  if(id!==version)return;
  busy=false;
- if(active<0){put('source','이미지를 읽을 수 없습니다. PNG/JPG를 다시 선택하거나 직접 입력하세요.');$('source').className='error'}
+ if(active<0){setSource('이미지를 읽을 수 없습니다. PNG/JPG를 다시 선택하거나 직접 입력하세요.','Could not read the images. Select PNG or JPG files again, or enter pixel dimensions manually.');$('source').className='error'}
  render()
 };
-window.addEventListener('resize',()=>{if(!$('layout').hidden){const r=$('x').value/$('y').value,s=$('w').value/$('h').value;preview(r,s,Math.abs(r/s-1)<1e-12)}});init('reset');
+window.addEventListener('resize',()=>{if(!$('layout').hidden)render()});init('reset');
 </script></html>
